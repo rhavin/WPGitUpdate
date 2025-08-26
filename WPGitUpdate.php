@@ -22,33 +22,39 @@ if (!class_exists( 'WPGitUpdate'))
 			add_action('upgrader_process_complete', array( $this, 'purge' ), 10, 2);
 		}
 
-		public function request()
+		public function getGithubVersion()
         {
 			$remote = get_transient($this->cache_key);
 			if(false === $remote || !$this->cache_allowed)
             {
 				$remote = wp_remote_get(
-					'https://ZRL_TO_JSON',
+					'https://api.github.com/repos/rhavin/WPGitUpdate/releases/latest',
 					array(
 						'timeout' => 10,
 						'headers' => array(
-							'Accept' => 'application/json'
+							'Accept' => 'application/vnd.github+json'
 						)
 					)
 				);
 				if(
-					is_wp_error( $remote )
-					|| 200 !== wp_remote_retrieve_response_code( $remote )
-					|| empty( wp_remote_retrieve_body( $remote ) )
+					is_wp_error($remote)
+					|| 200 !== wp_remote_retrieve_response_code($remote)
+					|| empty (wp_remote_retrieve_body($remote))
 				) {
 					return false;
 				}
 				set_transient( $this->cache_key, $remote, DAY_IN_SECONDS );
 			}
-			return json_decode( wp_remote_retrieve_body( $remote ) );
+			$ret = json_decode( wp_remote_retrieve_body( $remote ) );
+			$ret->slug = $this->plugin_slug;
+			$ret->version = $ret->tag_name;
+			$ret->download_url = $ret->zipball_url;
+			$ret->last_updated = $ret->published_at;
+			$ret->author = $ret->author->login;
+			$ret->author_profile = $ret->author->html_url;
 		}
 
-		function info( $res, $action, $args )
+		function info($res, $action, $args)
         {
 			if ('plugin_information' !== $action) {
 				return $res;
@@ -56,7 +62,7 @@ if (!class_exists( 'WPGitUpdate'))
 			if ($this->plugin_slug !== $args->slug ) {
 				return $res;
 			}
-			$remote = $this->request();
+			$remote = $this->getGithubVersion();
 			if (!$remote) {
 				return $res;
 			}
